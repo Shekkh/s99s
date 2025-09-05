@@ -2,31 +2,36 @@
 
 import random
 import requests
-
 import telethon
 from telethon.sync import functions
 from user_agent import generate_user_agent
-from help import *
-import requests
-from user_agent import *
-from help import *
-from config import *
 from threading import Thread
 import threading
 import asyncio
 from telethon import events
+import queue
+
+# استيراد المتغيرات الأساسية من config و help
+from config import eighthon, ownersaif_id, ispay2
+from help import tele_checker
 
 a = 'qwertyuiopassdfghjklzxcvbnm'
 b = '1234567890'
 e = 'qwertyuiopassdfghjklzxcvbnm1234567890'
 
 banned = []
-with open("banned.txt", "r") as f:
-    f = f.read().split()
-    banned.append(f)
+try:
+    with open("banned.txt", "r") as f:
+        f = f.read().split()
+        banned.extend(f)
+except FileNotFoundError:
+    print("banned.txt not found. Continuing without it.")
+    pass
+
 trys, trys2 = [0], [0]
 isclaim = ["off"]
 isauto = ["off"]
+que = queue.Queue()
 
 
 def check_user(username):
@@ -37,246 +42,213 @@ def check_user(username):
         "Accept-Encoding": "gzip, deflate, br",
         "Accept-Language": "ar-EG,ar;q=0.9,en-US;q=0.8,en;q=0.7",
     }
-
-    response = requests.get(url, headers=headers)
-    if (
-        response.text.find(
-            'If you have <strong>Telegram</strong>, you can contact <a class="tgme_username_link"'
-        )
-        >= 0
-    ):
-        return True
-    else:
+    try:
+        response = requests.get(url, headers=headers)
+        if response.text.find('If you have <strong>Telegram</strong>, you can contact <a class="tgme_username_link"') >= 0:
+            return True
+        else:
+            return False
+    except requests.exceptions.RequestException as e:
+        print(f"Request failed: {e}")
         return False
 
 
 def gen_user(choice):
+    username = ""
     if choice == "سداسي":
-        c = d = random.choices(a)
-        d = random.choices(e)
-        f = [c[0], c[0], d[0], d[0], d[0], d[0]]
-        random.shuffle(f)
-        username = ''.join(f)
-        if username in banned[0]:
-            c = d = random.choices(a)
-            d = random.choices(e)
-            f = [c[0], c[0], c[0], d[0], d[0], d[0]]
-            random.shuffle(f)
-            username = ''.join(f)
-        else:
-            pass
-    elif choice == "سداسي1":
-        c = d = random.choices(a)
+        c = random.choices(a)
         d = random.choices(e)
         f = [c[0], d[0], d[0], d[0], c[0], c[0]]
-        username = ''.join(f)
-    elif choice == "سداسي2":
-        c = d = random.choices(a)
+        username = "".join(f)
+    elif choice == "سداسي1":
+        c = random.choices(a)
         d = random.choices(e)
         f = [c[0], c[0], d[0], d[0], d[0], c[0]]
-        username = ''.join(f)
-    elif choice == "سداسي3":
-        c = d = random.choices(a)
+        username = "".join(f)
+    elif choice == "سداسي2":
+        c = random.choices(a)
         d = random.choices(e)
         f = [c[0], c[0], c[0], d[0], d[0], d[0]]
-        username = ''.join(f)
-
+        username = "".join(f)
+    elif choice == "سداسي3":
+         c = random.choices(a)
+         d = random.choices(a)
+         f = [c[0], d[0], d[0], d[0], c[0], c[0]]
+         random.shuffle(f)
+         username = "".join(f)
     elif choice == "سداسي4":
-        c = d = random.choices(a)
-        d = random.choices(a)
-        f = [c[0], c[0], c[0], c[0], d[0], d[0]]
-        random.shuffle(f)
-        username = ''.join(f)
-
+         c = random.choices(a)
+         d = random.choices(b)
+         f = [c[0], d[0], d[0], d[0], c[0], c[0]]
+         random.shuffle(f)
+         username = "".join(f)
     elif choice == "سداسي5":
-        c = d = random.choices(a)
-        d = random.choices(b)
-        f = [c[0], c[0], d[0], d[0], d[0], d[0]]
-        random.shuffle(f)
-        username = ''.join(f)
-
-    elif choice == "سداسي6":
-        c = d = random.choices(a)
-        d = random.choices(b)
-        f = [c[0], c[0], c[0], c[0], d[0], d[0]]
-        random.shuffle(f)
-        username = ''.join(f)
-        
-    elif choice == "سداسي7":
-        c = d = random.choices(a)
+        c = random.choices(a)
         d = random.choices(a)
-        f = [c[0], c[0], c[0], d[0], d[0], d[0]]
+        f = [c[0], d[0], d[0], c[0], c[0], c[0]]
         random.shuffle(f)
-        username = ''.join(f)
-        
-    elif choice == "سداسي8":
-        c = d = random.choices(a)
+        username = "".join(f)
+    elif choice == "سداسي6":
+        c = random.choices(a)
         d = random.choices(b)
-        f = [c[0], c[0], c[0], d[0], d[0], d[0]]
+        f = [c[0], d[0], d[0], d[0], d[0], c[0]]
         random.shuffle(f)
-        username = ''.join(f)
+        username = "".join(f)
+    elif choice == "سداسي7":
+        c = random.choices(a)
+        d = random.choices(b)
+        f = [c[0], d[0], d[0], c[0], c[0], c[0]]
+        random.shuffle(f)
+        username = "".join(f)
     else:
         return "error"
     return username
 
 
-@eighthon.on(events.NewMessage(outgoing=True, pattern=r"\.الصيد"))
+@eighthon.on(events.NewMessage(outgoing=False, pattern=r"\.الصيد"))
 async def _(event):
-    await event.edit(
+    sender = await event.get_sender()
+    if sender.id == ownersaif_id:
+        await event.reply(
         '''
 **-- -- -- -- -- -- -- -- --
- الانواع :
- -- -- -- -- - 
-سداسي
- ssxxxs - ss8888
- { عشوائي }
-××××××××××××××××××××××××
-  سداسي1
-  s777ss - xnnnxx
-××××××××××××××××××××××××
- سداسي2
-ss777s - ssxxxs
-××××××××××××××××××××××××
-  سداسي3
-  sss888 - sssxxx
-××××××××××××××××××××××××
-  سداسي4
-  sxxsss
-××××××××××××××××××××××××
- سداسي5
- ss8888
-××××××××××××××××××××××××
-سداسي6
-ss66ss
-××××××××××××××××××××××××
- سداسي7
- sssxxx - snsnsn
-××××××××××××××××××××××××
- سداسي8
- sss888 - s8s8s8
-××××××××××××××××××××××××
-   طريقه الصيد هيه كالتالي
- - .صيد + نوع الصيد تكتب الاسم 
+سداسي { s888ss - szzzss }
+سداسي1 { ss888s - sszzzs }
+سداسي2 { sss888 - ssszzz }
+سداسي3 { snsnsn - sossoo }
+سداسي4 { s9s9s9 - ss99s9 }
+سداسي5 { ssxxss - ssnnnn }
+سداسي6 { s9999s - ss8888 }
+سداسي7 { ss99ss - sss99s }
+
+طريقه الصيد هيه كالتالي
+- .صيد + نوع الصيد تكتب الاسم 
 هوه ينشأ قناة تلقائي ويفحص بيها
- -- -- -- -- -- -- -- -- -- -- -- -- --  -- -- -- -- -- -- -- -- -- -- -- 
-مثال: .صيد خماسي
- ---------------------------------------------------------------------- — — — —
- الامر:  `.صيد` + النوع
- - يقوم بصيد معرفات عشوائية حسب النوع
+-- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- -- 
+مثال: .صيد سداسي
+---------------------------------------------------------------------- — — — —
+الامر:  `.صيد` + النوع
+- يقوم بصيد معرفات عشوائية حسب النوع
 
- ٴ— — — — — — — — — —
- الامر:   `.حالة الصيد`
- • لمعرفة عدد المحاولات للصيد
+ٴ— — — — — — — — — —
+الامر:   `.حالة الصيد`
+• لمعرفة عدد المحاولات للصيد
 
-@FCF30 **
+@fcf30 
 
 '''
     )
 
-@eighthon.on(events.NewMessage(outgoing=True, pattern=r"\.الانواع"))
+@eighthon.on(events.NewMessage(outgoing=False, pattern=r"\.الانواع"))
 async def _(event):
-    if ispay2[0] == "yes":
-        await event.edit(tele_checker2)
-    else:
-        await event.edit("يجب الدفع لاستعمال هذا الامر !")
+    sender = await event.get_sender()
+    if sender.id == ownersaif_id:
+        if ispay2[0] == "yes":
+            await event.reply(tele_checker)
+        else:
+            await event.reply("يجب الدفع لاستعمال هذا الامر !")
 
-@eighthon.on(events.NewMessage(outgoing=True, pattern=r"\.صيد"))
+@eighthon.on(events.NewMessage(outgoing=False, pattern=r"\.صيد"))
 async def hunterusername(event):
-    msg = event.text.split()
-    choice = str(msg[1])
-    try:
-        ch = str(msg[2])
-        if "@" in ch:
-            ch = ch.replace("@", "")
-        await event.edit(f"حسناً سيتم صيد {choice} في @{ch} .")
-    except:
+    sender = await event.get_sender()
+    if sender.id == ownersaif_id:
+        msg = event.text.split()
+        choice = str(msg[1])
         try:
-            ch = await eighthon(
-                functions.channels.CreateChannelRequest(
-                    title="Prime",
-                    about="Fishing ID",
-                )
-            )
-            ch = ch.updates[1].channel_id
-            await event.edit(f"**تم انشاء القناة بنجاح .. سيتم صيد نوع {choice} !**")
-        except Exception as e:
-            await eighthon.send_message(
-                event.chat_id, f"خطأ في انشاء القناة , الخطأ**-  : {str(e)}**"
-            )
-    isclaim.clear()
-    isclaim.append("on")
-    for i in range(19000000):
-        username = gen_user(choice)
-        if username == "error":
-            await event.edit("** يرجى وضع النوع بشكل صحيح**.")
-            break
-        isav = check_user(username)
-        if isav == True:
+            ch = str(msg[2])
+            if "@" in ch:
+                ch = ch.replace("@", "")
+            await event.reply(f"حسناً سيتم بدء الصيد في @{ch} .")
+        except IndexError:
             try:
-                await eighthon(
-                    functions.channels.UpdateUsernameRequest(
-                        channel=ch, username=username
+                ch = await eighthon(
+                    functions.channels.CreateChannelRequest(
+                        title="Prime ✅",
+                        about="Successfully arrested ✅",
                     )
                 )
-                await event.client.send_message(
-                    event.chat_id,
-                    f"⌯ 𓆩 Prime #1 🐊 !'𓆪\n⎱ User : ↣ (@{username}❳!\n⎱ Hunting type : {choice}\n⎱ Reminder : #Prime",
-                )
-                break
-            except telethon.errors.rpcerrorlist.UsernameInvalidError:
-                pass
-            except Exception as baned:
-                if "(caused by UpdateUsernameRequest)" in str(baned):
-                    pass
-            except telethon.errors.FloodError as e:
+                ch = ch.updates[1].channel_id
+                await event.reply(f"**تم انشاء القناة بنجاح .. سيتم صيد نوع {choice} !**")
+            except Exception as e:
                 await eighthon.send_message(
-                    event.chat_id,
-                    f"للاسف تبندت , مدة الباند**-  ({e.seconds}) ثانية .**",
-                    event.chat_id,
-                    f"للاسف تبندت , مدة الباند**-  ({e.seconds}) ثانية .**",
+                    event.chat_id, f"خطأ في انشاء القناة , الخطأ**-  : {str(e)}**"
                 )
+        
+        isclaim.clear()
+        isclaim.append("on")
+        for i in range(19000000):
+            username = gen_user(choice)
+            if username == "error":
+                await event.reply("** يرجى وضع النوع بشكل صحيح**.")
                 break
-            except Exception as eee:
-                if "the username is already" in str(eee):
-                    pass
-                else:
-                    await eighthon.send_message(
+            isav = check_user(username)
+            if isav == True:
+                try:
+                    await eighthon(
+                        functions.channels.UpdateUsernameRequest(
+                            channel=ch, username=username
+                        )
+                    )
+                    await event.client.send_message(
                         event.chat_id,
-                        f"""- خطأ مع @{username} , الخطأ :{str(eee)}""",
+                        f"⌯ 𓆩 Prime #1 🐊 !'𓆪\n⎱ User : ↣ (@{username}❳!\n⎱ Hunting type : {choice}\n⎱ Reminder : #Prime",
                     )
                     break
-        else:
-            pass
-        trys[0] += 1
-    isclaim.clear()
-    isclaim.append("off")
-    await event.client.send_message(event.chat_id, "تم الصيد المعرف بنجاح ✅")
+                except telethon.errors.rpcerrorlist.UsernameInvalidError:
+                    pass
+                except Exception as baned:
+                    if "(caused by UpdateUsernameRequest)" in str(baned):
+                        pass
+                except telethon.errors.FloodError as e:
+                    await eighthon.send_message(
+                        event.chat_id,
+                        f"للاسف تبندت , مدة الباند**-  ({e.seconds}) ثانية .**",
+                    )
+                    break
+                except Exception as eee:
+                    if "the username is already" in str(eee):
+                        pass
+                    else:
+                        await eighthon.send_message(
+                            event.chat_id,
+                            f"""- خطأ مع @{username} , الخطأ :{str(eee)}""",
+                        )
+                        break
+            else:
+                pass
+            trys[0] += 1
+        
+        isclaim.clear()
+        isclaim.append("off")
+        await event.client.send_message(event.chat_id, "انتهاء الفحص تم الصيد✅")
 
 
 @eighthon.on(events.NewMessage(outgoing=True, pattern=r"\.تثبيت"))
 async def _(event):
     msg = event.text.split()
     try:
+        username = str(msg[1])
         ch = str(msg[2])
-        await event.edit(f"حسناً سيتم بدء التثبيت في**-  @{ch} .**")
-    except:
+        await event.reply(f"حسناً سيتم بدء التثبيت في**-  @{ch} .**")
+    except IndexError:
         try:
+            username = str(msg[1])
             ch = await eighthon(
                 functions.channels.CreateChannelRequest(
-                    title="صيد يوزرات ",
-                    about="تم الصيد ",
+                    title="Prime - صيد اندرو",
+                    about="Successfully arrested ✅",
                 )
             )
             ch = ch.updates[1].channel_id
-            await event.edit(f"**- تم بنجاح بدأ التثبيت**")
+            await event.reply(f"**- تم بنجاح بدأ التثبيت**")
         except Exception as e:
             await eighthon.send_message(
                 event.chat_id, f"خطأ في انشاء القناة , الخطأ : {str(e)}"
             )
+    
     isauto.clear()
     isauto.append("on")
-    username = str(msg[1])
-
+    
     for i in range(1000000000000):
         isav = check_user(username)
         if isav == True:
@@ -288,7 +260,7 @@ async def _(event):
                 )
                 await event.client.send_message(
                     event.chat_id,
-                    f"- Done : @{username} !\n-  !\n- Hunting Log {trys2[0]}",
+                    f"- Done : @{username} !\n- By : @none !\n- Hunting Log {trys2[0]}",
                 )
                 break
             except telethon.errors.rpcerrorlist.UsernameInvalidError:
@@ -310,116 +282,108 @@ async def _(event):
         else:
             pass
         trys2[0] += 1
-
         await asyncio.sleep(1.3)
+    
     isclaim.clear()
     isclaim.append("off")
     await eighthon.send_message(event.chat_id, "**- تم الانتهاء من التثبيت بنجاح**")
 
 
-@eighthon.on(events.NewMessage(outgoing=True, pattern=r"\.حالة الصيد"))
+@eighthon.on(events.NewMessage(outgoing=False, pattern=r"\.حالة الصيد"))
 async def _(event):
-    if "on" in isclaim:
-        await event.edit(f"** الصيد وصل لـ({trys[0]}) من المحاولات**")
-    elif "off" in isclaim:
-        await event.edit("** الصيد  لا يعمل .**")
-    else:
-        await event.edit("- لقد حدث خطأ ما وتوقف الامر لديك")
+    sender = await event.get_sender()
+    if sender.id == ownersaif_id:
+        if "on" in isclaim:
+            await event.reply(f"** الصيد وصل لـ({trys[0]}) من المحاولات**")
+        elif "off" in isclaim:
+            await event.reply("** الصيد  لا يعمل .**")
+        else:
+            await event.reply("- لقد حدث خطأ ما وتوقف الامر لديك")
 
 
 @eighthon.on(events.NewMessage(outgoing=True, pattern=r"\.حالة التثبيت"))
 async def _(event):
     if "on" in isauto:
-        await event.edit(f"**- التثبيت وصل لـ({trys2[0]}) من المحاولات**")
+        await event.reply(f"**- التثبيت وصل لـ({trys2[0]}) من المحاولات**")
     elif "off" in isauto:
-        await event.edit("**- التثبيت بالاصل لا يعمل .**")
+        await event.reply("**- التثبيت بالاصل لا يعمل .**")
     else:
-        await event.edit("-لقد حدث خطأ ما وتوقف الامر لديك")
+        await event.reply("-لقد حدث خطأ ما وتوقف الامر لديك")
+
 @eighthon.on(events.NewMessage(outgoing=True, pattern=r"\.ت (.*)"))
 async def _(event):
     if ispay2[0] == "yes":
-        trys = 0
+        trys_local = 0
         msg = ("".join(event.text.split(maxsplit=1)[1:])).split(" ", 1)
-        if msg[0] == "تلقائي":  # تثبيت تلقائي عدد يوزر قناة
+        if msg[0] == "تلقائي":
             isauto.clear()
             isauto.append("on")
             msg = ("".join(event.text.split(maxsplit=2)[2:])).split(" ", 2)
             username = str(msg[2])
             ch = str(msg[1])
-            await event.edit(f"حسناً سأحاول تثبيت `{username}` على `{ch}` , بعدد `{msg[0]}` من المحاولات !")
+            await event.reply(f"حسناً سأحاول تثبيت `{username}` على `{ch}` , بعدد `{msg[0]}` من المحاولات !")
 
             @eighthon.on(events.NewMessage(outgoing=True, pattern=r"\.حالة ت "))
             async def _(event):
                 if "on" in isauto:
-                    msg = await event.edit(f"التثبيت وصل لـ({trys}) من المحاولات")
+                    await event.reply(f"التثبيت وصل لـ({trys_local}) من المحاولات")
                 elif "off" in isauto:
-                    await event.edit("لايوجد تثبيت شغال !")
+                    await event.reply("لايوجد تثبيت شغال !")
                 else:
-                    await event.edit("خطأ")
+                    await event.reply("خطأ")
+            
             for i in range(int(msg[0])):
                 if ispay2[0] == 'no':
                     break
-                t = Thread(target=lambda q, arg1: q.put(
-                    check_user(arg1)), args=(que, username))
+                
+                t = Thread(target=lambda q, arg1: q.put(check_user(arg1)), args=(que, username))
                 t.start()
                 t.join()
                 isav = que.get()
+
                 if "Available" in isav:
                     try:
-                        await eighthon(functions.channels.UpdateUsernameRequest(
-                            channel=ch, username=username))
-                        await event.client.send_message(event.chat_id, f'''** 
-𝙷𝚄𝙽𝚃𝙸𝙽𝙶 (@{username})
-× ᴄʟɪᴄᴋs ↬  {trys}
-lD: @Max985 / @P8_PP × @HFFHH **
-    ''')
+                        await eighthon(functions.channels.UpdateUsernameRequest(channel=ch, username=username))
+                        await event.client.send_message(event.chat_id, f'''** ⌯ We are the strongest !'
+⎱ UserName: ↣ (@{username}❳!
+⎱ by : @none **
+''')
                         break
                     except telethon.errors.rpcerrorlist.UsernameInvalidError:
                         await event.client.send_message(event.chat_id, f"مبند `{username}` ❌❌")
                         break
                     except Exception as eee:
-
                         await eighthon.send_message(event.chat_id, f'''خطأ مع {username}
-    الخطأ :
-    {str(eee)}''')
+الخطأ :
+{str(eee)}''')
                         if "A wait of" in str(eee):
                             break
                 else:
                     pass
-                trys += 1
-
+                
+                trys_local += 1
                 await asyncio.sleep(0.1)
+            
             trys = ""
             isclaim.clear()
             isclaim.append("off")
             await eighthon.send_message(event.chat_id, "تم الانتهاء من التثبيت التلقائي")
-        if msg[0] == "يدوي":  # تثبيت يدوي يوزر قناة
-            await event.edit(f"حسناً سأحاول تثبيت `{username}` على `{ch}` !")
-            msg = ("".join(event.text.split(maxsplit=1)[1:])).split(" ", 1)
+        
+        if msg[0] == "يدوي":
             username = str(msg[0])
             ch = str(msg[1])
+            await event.reply(f"حسناً سأحاول تثبيت `{username}` على `{ch}` !")
             try:
-                await eighthon(functions.channels.UpdateUsernameRequest(
-                    channel=ch, username=username))
+                await eighthon(functions.channels.UpdateUsernameRequest(channel=ch, username=username))
                 await event.client.send_message(event.chat_id, f'''**
-𝙷𝚄𝙽𝚃𝙸𝙽𝙶 (@{username})
-× ᴄʟɪᴄᴋs ↬  {trys}
+⌯ We are the strongest !'
+⎱ UserName: ↣ (@{username}❳!
+⎱ by : @none
 -- -- -- -- -- -- -- -- -- -- -- -- -- **
-    ''')
+''')
             except telethon.errors.rpcerrorlist.UsernameInvalidError:
                 await event.client.send_message(event.chat_id, f"مبند `{username}` ❌❌")
             except Exception as eee:
                 await eighthon.send_message(event.chat_id, f'''خطأ مع {username}
-    الخطأ :
-    {str(eee)}''')
-
-Threads=[] 
-for t in range(100):
-    x = threading.Thread(target=_)
-    le = threading.Thread(target=gen_user)
-    x.start()
-    le.start()
-    Threads.append(x)
-    Threads.append(le)
-for Th in Threads:
-    Th.join()
+الخطأ :
+{str(eee)}''')
